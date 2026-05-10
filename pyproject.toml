@@ -1,0 +1,18 @@
+[project]
+name = "kair-models"
+version = "0.0.0"
+description = "kAir model subsystem: routing, training, eval, and deployment artifacts."
+requires-python = ">=3.11"
+# Dependencies are intentionally NOT pinned at P0.
+# P0 = contracts only (tools.yaml / labels.yaml / router_sample.schema.json / rounds_18.yaml).
+# Training stack (mlx-lm, transformers, trl, peft, llama-cpp-python, etc.) lands at V1.
+dependencies = [
+    "mlx-lm>=0.31.2",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

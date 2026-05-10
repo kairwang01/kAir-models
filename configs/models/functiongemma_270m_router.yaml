@@ -1,0 +1,31 @@
+version: 1
+id: functiongemma_270m_router
+display_name: "FunctionGemma 270M (baseline)"
+role: smoke_test_and_permanent_baseline
+status: selected_for_round_0_only
+
+hf_repo: "google/function-gemma-270m"   # TODO: verify exact id on Hugging Face Hub before first pull; fall back to gemma-3-270m + function-call template if unavailable
+revision: main
+license: gemma
+
+tokenizer:
+  inherits: hf_repo
+
+context_window: 8192
+training_max_seq_len: 512
+
+selection_rationale: |
+  Used for Round 0 pipeline smoke test (see configs/training/rounds_18.yaml#smoke_test_round_zero)
+  AND retained as a permanent ultra-light baseline that every Qwen router release must beat.
+
+  - 270M trains in minutes on M4 Max -> fastest possible end-to-end pipeline validation.
+  - Designed for function calling -> already produces tool-call-shaped output, so any pipeline
+    bug surfaces as a tooling failure, not a model failure.
+  - Permanent baseline: if Qwen3.5-0.8B can't beat it on a slice, that slice is suspect.
+
+NOT_promoted_to_round_1: true
+NOT_a_deployable_target: true
+
+known_risks:
+  - "Generalization ceiling is low; do not ship as the production router."
+  - "Strong on tool-call syntax, weaker on ambiguous intent and clarification decisions."

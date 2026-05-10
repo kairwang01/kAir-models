@@ -1,0 +1,3 @@
+{"id": "hc_1", "utterance": "play that new song", "label": {"tool": "music.search_play", "needs_clarification": true}, "error_type": "tool_confusion"}
+{"id": "hc_2", "utterance": "tell me about john", "label": {"tool": "search.web", "needs_clarification": false}, "error_type": "clarification_error"}
+{"id": "hc_3", "utterance": "navigate home", "label": {"tool": "route.plan_navigate", "needs_clarification": false}, "error_type": "abandon_bias"}

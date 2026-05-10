@@ -1,0 +1,104 @@
+# Same structure as tool_call.gbnf but reason_code is enum-restricted per tool.
+# This is the grammar used during eval and for the stable production runtime.
+# Keep tool_call.gbnf permissive for early-round training where the model
+# may emit out-of-vocabulary reason codes that should fail the gate, not the parse.
+
+root ::= ws call ws
+
+call ::=
+      "{" ws "\"tool\"" ws ":" ws "\"music.search_play\""    ws "," ws "\"args\"" ws ":" ws music_args   ws "," ws meta_music   "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"message.compose_send\"" ws "," ws "\"args\"" ws ":" ws message_args ws "," ws meta_message "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"route.plan_navigate\""  ws "," ws "\"args\"" ws ":" ws route_args   ws "," ws meta_route   "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"search.web\""           ws "," ws "\"args\"" ws ":" ws search_args  ws "," ws meta_search  "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"answer.direct\""        ws "," ws "\"args\"" ws ":" ws answer_args  ws "," ws meta_answer  "}"
+
+meta_music ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws music_reason
+
+meta_message ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws message_reason
+
+meta_route ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws route_reason
+
+meta_search ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws search_reason
+
+meta_answer ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws answer_reason
+
+# Reason code enums mirror configs/global/labels.yaml (per-tool + cross_tool).
+cross_reason ::= "\"low_confidence_clarify\"" | "\"tied_top_two\"" | "\"context_insufficient\""
+
+music_reason   ::= "\"playback_intent\"" | "\"mood_request\"" | "\"artist_request\"" | "\"genre_request\"" | "\"activity_soundtrack\"" | "\"resume_or_continue\"" | cross_reason
+message_reason ::= "\"direct_send\"" | "\"missing_recipient\"" | "\"missing_body\"" | "\"ambiguous_recipient\"" | "\"delayed_send\"" | cross_reason
+route_reason   ::= "\"direct_navigate\"" | "\"missing_destination\"" | "\"mode_change\"" | "\"schedule_navigate\"" | "\"alternative_route\"" | cross_reason
+search_reason  ::= "\"factual_lookup\"" | "\"news_recency\"" | "\"exploratory\"" | "\"definition\"" | cross_reason
+answer_reason  ::= "\"small_talk\"" | "\"already_known\"" | "\"meta_app_question\"" | "\"out_of_scope_acknowledged\"" | cross_reason
+
+# Args identical to tool_call.gbnf — duplicated to keep this file standalone.
+music_args ::= "{" ws
+      "\"query\""    ws ":" ws nullable_string ws "," ws
+      "\"mood\""     ws ":" ws music_mood      ws "," ws
+      "\"genre\""    ws ":" ws nullable_string ws "," ws
+      "\"artist\""   ws ":" ws nullable_string ws "," ws
+      "\"activity\"" ws ":" ws music_activity  ws "," ws
+      "\"play_now\"" ws ":" ws bool            ws
+    "}"
+music_mood ::= "null" | "\"relaxing\"" | "\"focus\"" | "\"energetic\"" | "\"sad\"" | "\"romantic\"" | "\"party\"" | "\"sleep\"" | "\"study\""
+music_activity ::= "null" | "\"commute\"" | "\"workout\"" | "\"work\"" | "\"sleep\"" | "\"drive\"" | "\"cooking\"" | "\"study\""
+
+message_args ::= "{" ws
+      "\"recipient\""    ws ":" ws nullable_string ws "," ws
+      "\"message_body\"" ws ":" ws string          ws "," ws
+      "\"send_now\""     ws ":" ws bool            ws
+    "}"
+
+route_args ::= "{" ws
+      "\"destination\""  ws ":" ws nullable_string ws "," ws
+      "\"mode\""         ws ":" ws route_mode      ws "," ws
+      "\"depart_time\""  ws ":" ws nullable_string ws "," ws
+      "\"avoid\""        ws ":" ws avoid_value     ws "," ws
+      "\"navigate_now\"" ws ":" ws bool            ws
+    "}"
+route_mode  ::= "null" | "\"drive\"" | "\"transit\"" | "\"walk\"" | "\"bike\""
+avoid_value ::= "null" | "[" ws (avoid_item (ws "," ws avoid_item)*)? ws "]"
+avoid_item  ::= "\"tolls\"" | "\"highways\"" | "\"ferries\""
+
+search_args ::= "{" ws
+      "\"query\""   ws ":" ws string         ws "," ws
+      "\"recency\"" ws ":" ws search_recency ws "," ws
+      "\"count\""   ws ":" ws search_count   ws
+    "}"
+search_recency ::= "null" | "\"past_hour\"" | "\"past_day\"" | "\"past_week\"" | "\"past_month\"" | "\"past_year\"" | "\"all_time\""
+search_count ::= "null" | digit_1_9 | "1" digit | "20"
+digit_1_9 ::= [1-9]
+digit     ::= [0-9]
+
+answer_args ::= "{" ws "\"response_text\"" ws ":" ws string ws "}"
+
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+confidence ::= "0" frac? | "1" zero_frac?
+frac       ::= "." digit digit*
+zero_frac  ::= "." "0" "0"*
+ws ::= ([ \t\n])*

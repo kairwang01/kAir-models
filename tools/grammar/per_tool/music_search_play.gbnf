@@ -1,0 +1,38 @@
+# Per-tool grammar: music.search_play
+# Use when the routing decision is already fixed and only args/meta need constraining.
+# Tool name is hard-pinned; the model cannot deviate.
+
+root ::= ws "{" ws
+  "\"tool\"" ws ":" ws "\"music.search_play\"" ws "," ws
+  "\"args\"" ws ":" ws args ws "," ws
+  "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+  "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+  "\"confidence\""             ws ":" ws confidence       ws "," ws
+  "\"reason_code\""            ws ":" ws reason
+  ws "}" ws
+
+args ::= "{" ws
+  "\"query\""    ws ":" ws nullable_string ws "," ws
+  "\"mood\""     ws ":" ws mood            ws "," ws
+  "\"genre\""    ws ":" ws nullable_string ws "," ws
+  "\"artist\""   ws ":" ws nullable_string ws "," ws
+  "\"activity\"" ws ":" ws activity        ws "," ws
+  "\"play_now\"" ws ":" ws bool            ws
+"}"
+
+mood     ::= "null" | "\"relaxing\"" | "\"focus\"" | "\"energetic\"" | "\"sad\"" | "\"romantic\"" | "\"party\"" | "\"sleep\"" | "\"study\""
+activity ::= "null" | "\"commute\"" | "\"workout\"" | "\"work\"" | "\"sleep\"" | "\"drive\"" | "\"cooking\"" | "\"study\""
+
+reason ::= "\"playback_intent\"" | "\"mood_request\"" | "\"artist_request\"" | "\"genre_request\"" | "\"activity_soundtrack\"" | "\"resume_or_continue\"" | "\"low_confidence_clarify\"" | "\"tied_top_two\"" | "\"context_insufficient\""
+
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+confidence ::= "0" frac? | "1" zero_frac?
+frac      ::= "." digit digit*
+zero_frac ::= "." "0" "0"*
+digit     ::= [0-9]
+ws ::= ([ \t\n])*

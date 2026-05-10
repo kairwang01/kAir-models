@@ -1,0 +1,21 @@
+{
+  "session_to_row_emission_rate": "221 / 302",
+  "未投影_session_数": 81,
+  "未投影原因_Top_N": {},
+  "每工具的正样本数": {
+    "music.search_play": 14,
+    "message.compose_send": 12,
+    "route.plan_navigate": 18,
+    "search.web": 7,
+    "answer.direct": 7
+  },
+  "每工具的_clarification_样本数": {
+    "answer.direct": 25,
+    "music.search_play": 24,
+    "message.compose_send": 22,
+    "route.plan_navigate": 22,
+    "search.web": 24
+  },
+  "feedback-bearing_样本数": 48,
+  "execution-return_样本数": 58
+}

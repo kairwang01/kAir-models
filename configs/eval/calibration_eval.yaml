@@ -1,0 +1,11 @@
+version: 1
+schema: kAir_models.eval.gate/v1
+applies_to: calibration_stage_rounds_16_17_18
+description: |
+  Confidence-calibration gate. ece_max mirrors the value in labels.yaml
+  (calibration_target_ece_max) and the V3 release bar in rounds_18.yaml.
+
+gates:
+  - metric: ece
+    max: 0.06
+    from: calibration

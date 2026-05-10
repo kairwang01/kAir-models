@@ -1,0 +1,34 @@
+# Per-tool grammar: search.web
+
+root ::= ws "{" ws
+  "\"tool\"" ws ":" ws "\"search.web\"" ws "," ws
+  "\"args\"" ws ":" ws args ws "," ws
+  "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+  "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+  "\"confidence\""             ws ":" ws confidence       ws "," ws
+  "\"reason_code\""            ws ":" ws reason
+  ws "}" ws
+
+args ::= "{" ws
+  "\"query\""   ws ":" ws string  ws "," ws
+  "\"recency\"" ws ":" ws recency ws "," ws
+  "\"count\""   ws ":" ws count   ws
+"}"
+
+recency ::= "null" | "\"past_hour\"" | "\"past_day\"" | "\"past_week\"" | "\"past_month\"" | "\"past_year\"" | "\"all_time\""
+count   ::= "null" | digit_1_9 | "1" digit | "20"
+
+reason ::= "\"factual_lookup\"" | "\"news_recency\"" | "\"exploratory\"" | "\"definition\"" | "\"low_confidence_clarify\"" | "\"tied_top_two\"" | "\"context_insufficient\""
+
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+confidence ::= "0" frac? | "1" zero_frac?
+frac      ::= "." digit digit*
+zero_frac ::= "." "0" "0"*
+digit_1_9 ::= [1-9]
+digit     ::= [0-9]
+ws ::= ([ \t\n])*

@@ -1,0 +1,77 @@
+version: 1
+schema: kAir_models.tools/v1
+status: frozen_p0          # changing this file requires updating labels.yaml AND router_sample.schema.json AND retraining (or re-evaluating) the active router
+description: |
+  Authoritative tool catalog for the routing model.
+  The router emits exactly one tool id from this file plus a matching args object.
+  This is the closed action space for Phase 1. Phase 3 may extend it; Phase 1 must not.
+
+  Adding / removing / renaming a tool requires:
+    1. update this file
+    2. update configs/global/labels.yaml (tool_labels + reason_codes)
+    3. update data/schemas/router_sample.schema.json (enum lists)
+    4. update tools/grammar/tool_call*.gbnf
+    5. retrain or at minimum re-run the offline + replay eval gates
+
+  If a target surface lacks a tool, that is a platform_capability decision (see configs/global/platforms.yaml),
+  not a router decision. The router still emits the canonical tool id; the surface adapter handles unavailability.
+
+tools:
+  - id: music.search_play
+    summary: Find music and start playback or queue it.
+    surfaces: [ios, macos, windows]
+    args:
+      query:    { type: string,  required: false, nullable: true,  description: "Free-text search if user named a track / artist / album." }
+      mood:     { type: string,  required: false, nullable: true,  enum: [relaxing, focus, energetic, sad, romantic, party, sleep, study], description: "Stated or inferred mood." }
+      genre:    { type: string,  required: false, nullable: true,  description: "e.g. mandopop, lo-fi, classical." }
+      artist:   { type: string,  required: false, nullable: true }
+      activity: { type: string,  required: false, nullable: true,  enum: [commute, workout, work, sleep, drive, cooking, study], description: "Activity context if relevant." }
+      play_now: { type: boolean, required: true,  default: true,   description: "true = play immediately, false = queue / suggest only." }
+
+  - id: message.compose_send
+    summary: Draft a message and optionally send it to a contact.
+    surfaces: [ios, macos]
+    args:
+      recipient:    { type: string,  required: false, nullable: true, description: "Contact name or handle. null when unresolvable -> needs_clarification." }
+      message_body: { type: string,  required: true,                  description: "Message text in the user's language." }
+      send_now:     { type: boolean, required: true,  default: false, description: "false = stage a draft for confirmation, true = send immediately." }
+
+  - id: route.plan_navigate
+    summary: Plan a route to a destination and optionally start navigation.
+    surfaces: [ios, macos, windows]
+    args:
+      destination:  { type: string,  required: false, nullable: true, description: "Place name, address, or contact location." }
+      mode:         { type: string,  required: false, nullable: true, enum: [drive, transit, walk, bike], default: drive }
+      depart_time:  { type: string,  required: false, nullable: true, description: "ISO-8601 or natural-language time. null = now." }
+      avoid:        { type: array,   required: false, nullable: true, items: { type: string, enum: [tolls, highways, ferries] } }
+      navigate_now: { type: boolean, required: true,  default: true,  description: "true = launch turn-by-turn, false = just plan." }
+
+  - id: search.web
+    summary: Issue a general web search and return results.
+    surfaces: [ios, macos, windows]
+    args:
+      query:   { type: string,  required: true,                                                description: "Search query, normalized." }
+      recency: { type: string,  required: false, nullable: true, enum: [past_hour, past_day, past_week, past_month, past_year, all_time], default: all_time }
+      count:   { type: integer, required: false, nullable: true, default: 5, minimum: 1, maximum: 20 }
+
+  - id: answer.direct
+    summary: Answer the user directly without invoking an external tool.
+    surfaces: [ios, macos, windows]
+    args:
+      response_text: { type: string, required: true, description: "Short direct answer. The router contract caps freeform text to this tool only." }
+
+routing_constraints:
+  exactly_one_tool: true
+  args_must_match_tool_definition: true
+  unknown_args_rejected: true
+  long_freeform_text_allowed_only_in: [answer.direct]
+  output_must_be_valid_json: true
+  output_must_pass: data/schemas/router_sample.schema.json#/properties/label
+
+clarification_policy:
+  must_ask_when:
+    - "a required arg is missing or unresolvable from utterance + context"
+    - "two tools are nearly equally plausible and the action is irreversible (e.g. send_now=true, navigate_now=true)"
+  must_not_ask_when:
+    - "the missing arg has a documented safe default"
+    - "user clearly named the tool or its target"

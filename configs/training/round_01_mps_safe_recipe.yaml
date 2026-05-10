@@ -1,0 +1,123 @@
+version: 1
+schema: kAir_models.training.round_release_recipe/v1
+freeze_id: round-01-mps-safe-recipe-v1
+frozen_at_utc: "2026-04-19"
+applies_to: round_01_only
+overrides_long_term_plan: false
+
+derived_from:
+  parent_recipe: "configs/training/round_01_release_recipe.yaml"
+  parent_freeze_id: "round-01-release-recipe-v1"
+  rationale: |
+    Round-1 release recipe (bfloat16) hung inside model(...) forward on MPS during
+    the pre-train gate v2 run (failure_category=mps_forward_backward_or_oom_failure,
+    hard 1200s timeout exceeded). The 4-probe MPS isolation (see
+    artifacts/reports/training/round_01_mps_isolation_probe_report.json) confirmed
+    that float16 + MPS completes base_forward / base_backward / lora_forward /
+    lora_one_step in seconds. This recipe is the minimum diff from the release
+    recipe that keeps everything else frozen and only swaps the MPS-unsafe knobs.
+
+  allowed_changes_from_parent:
+    - "training.dtype: bfloat16 -> float16"
+    - "training.micro_batch: kept at 1 (already 1 in parent — re-asserted explicitly)"
+    - "training.max_seq_len: 768 -> 512 (tightened for MPS memory headroom)"
+    - "training.grad_accum: 8 -> 12 (compensates for the seq-len drop so effective tokens-per-update stay in the same order of magnitude)"
+    - "training.use_cache: explicitly set to false (avoids KV-cache allocation during training-mode forward, which is unnecessary for loss compute and has been a source of MPS pain)"
+
+  disallowed_changes:
+    - "data_mixture is identical to parent (60/20/20 unchanged)."
+    - "runtime_sample_weights ref/freeze_id unchanged."
+    - "prompt_contract unchanged."
+    - "lora.{rank,alpha,dropout,target_modules,bias,task_type} unchanged."
+    - "output.dir unchanged."
+    - "evaluation_after_training unchanged (frozen prompt/adapter/decoder/schema/gates)."
+    - "Does NOT touch configs/training/rounds_18.yaml."
+    - "Does NOT lower any candidate_promotion_gate.yaml threshold."
+
+base_model:
+  hf_repo_id: "Qwen/Qwen3.5-0.8B"
+  local_path: "/Users/kair/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17"
+  hf_cache_link: "base/qwen35_08b/hf_cache_link"
+  integrity_manifest: "manifests/qwen35_08b_integrity.json"
+  baseline_anchor_freeze_id: "base-schema-lock-v1"
+
+training:
+  trainer: "transformers_peft_lora"
+  steps: 600
+  micro_batch: 1                              # re-asserted (parent already 1)
+  grad_accum: 12                              # CHANGED: 8 -> 12 to compensate for max_seq_len drop
+  max_seq_len: 1536                           # CHANGED 2026-04-20: 512 -> 1536. Prior 512 dropped 100% of rows at dataset stage (prompt p95 ≈ 1050 > 512). See preflight report round_01_seq_len_preflight_report.json.
+  learning_rate: 1.5e-4
+  warmup_steps: 50
+  seed: 20260419
+  device: "mps"                               # MPS-only path; no auto-fallback to CPU
+  dtype: "float16"                            # CHANGED: bfloat16 -> float16 (probe-validated MPS-safe)
+  use_cache: false                            # CHANGED: explicitly disabled for training forward
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+    bias: "none"
+    task_type: "CAUSAL_LM"
+
+data_mixture:
+  - source_id: "synthetic_easy"
+    weight: 0.60
+    manifest: "data/processed/synthetic/easy/manifest.json"
+    apply_runtime_sample_weights: false
+  - source_id: "tool_specific_balance"
+    weight: 0.20
+    manifest: "data/processed/tool_specific/manifest.json"
+    apply_runtime_sample_weights: false
+  - source_id: "runtime_enriched_v1"
+    weight: 0.20
+    manifest: "data/processed/runtime/runtime_enriched_v1/manifest.json"
+    apply_runtime_sample_weights: true
+
+runtime_sample_weights:
+  ref: "configs/training/round_01_runtime_weights.yaml"
+  freeze_id: "round-01-runtime-weights-v1"
+
+prompt_contract:
+  builder: "src/kair_models/inference/router_prompt.py"
+  builder_function: "build_messages(utterance, with_examples=False)"
+  rationale: |
+    Training prompt is the lean post-fine-tune form: SYSTEM + user turn only,
+    no few-shots. The LoRA's job is to absorb the prior into weights so the
+    deployed prompt can shrink.
+  baseline_decode_uses_examples: true
+  candidate_decode_uses_examples: true
+
+output:
+  dir: "checkpoints/qwen35_08b_rounds/round_01/"
+  required_files:
+    - "adapter.safetensors"
+    - "round_config_snapshot.yaml"
+    - "train_log.jsonl"
+    - "eval_metrics.json"
+    - "gate_report.json"
+
+evaluation_after_training:
+  prompt:        "frozen (base-schema-lock-v1)"
+  adapter:       "frozen (base-schema-lock-v1)"
+  decoder:       "frozen (base-schema-lock-v1)"
+  schema:        "frozen (base-schema-lock-v1)"
+  gates_used:
+    readiness:   "configs/eval/baseline_readiness_gate.yaml   (already PASS for the BASE)"
+    promotion:   "configs/eval/candidate_promotion_gate.yaml  (decides Round-2 admission)"
+
+non_actions:
+  - "Does NOT modify configs/training/rounds_18.yaml."
+  - "Does NOT modify configs/training/round_01_release_recipe.yaml (parent stays frozen as evidence)."
+  - "Does NOT modify the frozen prompt / adapter / decoder / schema."
+  - "Does NOT lower any candidate_promotion_gate.yaml threshold."
+  - "Does NOT auto-launch Round 2 on completion."
+
+acceptance_for_starting_this_round:
+  mps_isolation_probe:
+    script: "scripts/round_01_mps_isolation_probe.py"
+    report:  "artifacts/reports/training/round_01_mps_isolation_probe_report.json"
+    required_verdict: "PASS"
+    status_at_freeze: "PASS (4/4 probes, 2026-04-20T02:19:04Z)"
+  pre_train_gate: "scripts/round_01_pretrain_gate.py must be re-run against THIS recipe (not the bf16 one) and report verdict=PASS before Round 1 actually starts."

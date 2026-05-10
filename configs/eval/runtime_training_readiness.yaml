@@ -1,0 +1,36 @@
+version: 1
+schema: kAir_models.eval.runtime_training_readiness/v1
+applies_to: round0_runtime_bundle
+description: |
+  Training-readiness thresholds for runtime-derived round-0 data. The plumbing
+  layer checks that the bundle is coherent and traceable. The readiness layer
+  checks whether the runtime corpus is large and diverse enough to supervise the
+  next round.
+
+plumbing:
+  min_json_validity: 0.99
+
+training_readiness:
+  min_sessions: 60
+  min_rows: 180
+  required_tools:
+    - music.search_play
+    - message.compose_send
+    - route.plan_navigate
+    - search.web
+    - answer.direct
+  require_tool_clarification_mix: true
+  required_terminal_outcomes:
+    - accept
+    - dismiss
+    - abandon
+    - completion
+  min_feedback_selection_count: 1
+  min_execution_return_count: 1
+  min_clarification_resolved_count: 1
+  require_dev_feedback: true
+  require_test_feedback: true
+  require_dev_execution_return: true
+  require_test_execution_return: true
+  require_dev_clarification_resolved: true
+  require_test_clarification_resolved: true

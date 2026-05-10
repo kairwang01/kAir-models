@@ -1,0 +1,72 @@
+[
+  {
+    "id": "fail_0",
+    "error_category": "tool_confusion",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 0"
+  },
+  {
+    "id": "fail_1",
+    "error_category": "clarification_error",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 1"
+  },
+  {
+    "id": "fail_2",
+    "error_category": "abandon_bias",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 2"
+  },
+  {
+    "id": "fail_3",
+    "error_category": "tool_confusion",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 3"
+  },
+  {
+    "id": "fail_4",
+    "error_category": "clarification_error",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 4"
+  },
+  {
+    "id": "fail_5",
+    "error_category": "abandon_bias",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 5"
+  },
+  {
+    "id": "fail_6",
+    "error_category": "tool_confusion",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 6"
+  },
+  {
+    "id": "fail_7",
+    "error_category": "clarification_error",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 7"
+  },
+  {
+    "id": "fail_8",
+    "error_category": "abandon_bias",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 8"
+  },
+  {
+    "id": "fail_9",
+    "error_category": "tool_confusion",
+    "predicted_tool": "search.web",
+    "actual_tool": "music.search_play",
+    "utterance": "mock utterance 9"
+  }
+]

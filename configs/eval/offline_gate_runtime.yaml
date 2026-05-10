@@ -1,0 +1,32 @@
+version: 1
+schema: kAir_models.eval.gate/v1
+applies_to: round0_runtime_smoke
+description: |
+  Runtime-derived smoke gates. Unlike the synthetic smoke path, this gate only
+  scores tools actually covered by the frozen runtime evidence bundle, because
+  the runtime baseline may legitimately not exercise every round-0 tool class.
+
+gates:
+  - metric: json_validity
+    min: 0.99
+    from: router
+
+  - metric: tool_accuracy
+    min: 0.80
+    from: router
+
+  - metric: observed_tool_macro_f1
+    min: 0.70
+    from: router
+
+  - metric: clarification_precision
+    min: 0.70
+    from: router
+
+  - metric: clarification_recall
+    min: 0.65
+    from: router
+
+  - metric: ece
+    max: 0.15
+    from: calibration

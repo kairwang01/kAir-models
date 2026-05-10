@@ -1,0 +1,96 @@
+version: 1
+schema: kAir_models.labels/v1
+status: frozen_p0
+description: |
+  Closed label space used by router training, eval, and replay scoring.
+  Anything the model emits that is not in this file is, by definition:
+    - tool                   -> contract violation, treated as wrong
+    - reason_code            -> contract violation, treated as wrong
+    - confidence             -> out-of-range, clamped and flagged
+    - needs_clarification    -> type error, sample dropped
+    - clarification_question -> see required_when rule below
+  Keep tool_labels in sync with configs/global/tools.yaml.
+
+tool_labels:
+  - music.search_play
+  - message.compose_send
+  - route.plan_navigate
+  - search.web
+  - answer.direct
+
+# reason_code is required on every label. It is a controlled vocabulary keyed by tool.
+# It exists so error analysis and replay slice reports do not have to re-cluster freeform strings.
+reason_codes:
+  music.search_play:
+    - playback_intent          # user clearly wants music now
+    - mood_request             # user described a mood, no track/artist
+    - artist_request           # user named an artist
+    - genre_request            # user named a genre
+    - activity_soundtrack      # user described an activity ("music for studying")
+    - resume_or_continue       # user wants to resume something playing recently
+
+  message.compose_send:
+    - direct_send              # all args present, send_now allowed
+    - missing_recipient        # body clear, recipient unresolved -> clarify
+    - missing_body             # recipient clear, body unresolved
+    - ambiguous_recipient      # multiple plausible matches
+    - delayed_send             # user wants to draft, not send
+
+  route.plan_navigate:
+    - direct_navigate          # destination + mode resolved, ready to launch
+    - missing_destination      # destination unresolved -> clarify
+    - mode_change              # destination known, user changing mode
+    - schedule_navigate        # plan-only, user gave a future depart_time
+    - alternative_route        # user explicitly asked for an alternative
+
+  search.web:
+    - factual_lookup
+    - news_recency             # query implies recency window (set recency arg)
+    - exploratory
+    - definition
+
+  answer.direct:
+    - small_talk
+    - already_known            # answer derivable from current context, no tool needed
+    - meta_app_question        # about kAir itself
+    - out_of_scope_acknowledged
+
+  cross_tool:
+    - low_confidence_clarify   # any tool, but model not confident enough
+    - tied_top_two             # two tools effectively tied
+    - context_insufficient
+
+confidence:
+  type: float
+  range: [0.0, 1.0]
+  thresholds:
+    accept_no_clarify:           0.80   # >= -> route, do not clarify
+    require_clarify_below:       0.55   # < -> must clarify or fall back
+    fallback_to_answer_direct_below: 0.30   # < -> degrade to answer.direct + low_confidence_clarify
+  calibration_target_ece_max:    0.06   # round 18 gate
+
+needs_clarification:
+  type: boolean
+  required: true
+  guidance: |
+    Set true if and only if executing the chosen tool with the chosen args
+    has more than negligible risk of doing the wrong thing. Cost-asymmetry rule:
+    irreversible actions (send_now=true, navigate_now=true) demand a higher bar than
+    reversible ones (queueing music, drafting a message).
+
+clarification_question:
+  type: string
+  required_when:    { needs_clarification: true }
+  must_be_null_when: { needs_clarification: false }
+  max_chars: 140
+  language: matches the user's utterance language
+  style: |
+    One sentence. No preamble, no apologies, no restatement of what the user said.
+    Ask the single most informative question that, if answered, would unblock execution.
+
+label_quality_rules:
+  - "click is not a positive label."
+  - "accept and completion are positive labels."
+  - "dismiss and not_aligned are negative labels."
+  - "ambiguity must be preserved in the dataset, not laundered into a confident label."
+  - "synthetic samples must carry source=synthetic so eval can slice them out."

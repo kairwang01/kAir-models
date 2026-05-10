@@ -1,0 +1,57 @@
+{
+  "config": "configs/eval/offline_gate.yaml",
+  "all_pass": false,
+  "gates": [
+    {
+      "metric": "json_validity",
+      "from": "router",
+      "value": 0.0,
+      "min": 0.99,
+      "max": null,
+      "passed": false,
+      "reason": "value 0.0 < min 0.99"
+    },
+    {
+      "metric": "tool_accuracy",
+      "from": "router",
+      "value": 0.0,
+      "min": 0.8,
+      "max": null,
+      "passed": false,
+      "reason": "value 0.0 < min 0.8"
+    },
+    {
+      "metric": "per_tool_macro_f1",
+      "from": "router",
+      "value": 0.0,
+      "min": 0.7,
+      "max": null,
+      "passed": false,
+      "reason": "value 0.0 < min 0.7"
+    },
+    {
+      "metric": "clarification_precision",
+      "from": "router",
+      "value": 0.0,
+      "min": 0.7,
+      "max": null,
+      "passed": false,
+      "reason": "value 0.0 < min 0.7"
+    },
+    {
+      "metric": "clarification_recall",
+      "from": "router",
+      "value": 0.0,
+      "min": 0.65,
+      "max": null,
+      "passed": false,
+      "reason": "value 0.0 < min 0.65"
+    },
+    {
+      "metric": "ece",
+      "from": "calibration",
+      "status": "MISSING_REPORT",
+      "passed": false
+    }
+  ]
+}

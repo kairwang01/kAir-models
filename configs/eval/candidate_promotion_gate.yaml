@@ -1,0 +1,65 @@
+version: 1
+schema: kAir_models.eval.candidate_promotion_gate/v1
+applies_to: round_N_for_N_ge_1_candidate_admission
+purpose: |
+  This gate answers exactly ONE question: may a fine-tuned candidate
+  (Round-1 LoRA and beyond) be promoted to the next stage?
+
+  It is intentionally NOT the same gate as baseline_readiness_gate.yaml.
+  - Baseline readiness checks ANCHOR INTEGRITY.
+  - Candidate promotion checks ABSOLUTE QUALITY against the publishable
+    thresholds the project has committed to.
+
+  Thresholds below are inherited unchanged from configs/eval/offline_gate.yaml,
+  which is the canonical source of project-level absolute thresholds. They are
+  NOT lowered when the BASE fails them — the BASE failing them is the very
+  reason Round 1 exists. They are NOT raised here either.
+
+  Verdict semantics:
+    PASS  => candidate may be promoted (e.g. Round 1 -> Round 2 evaluation).
+    FAIL  => candidate is NOT promoted; investigate which gate(s) regressed.
+
+  Round-1 RELEASE (start of training) is governed by
+  configs/eval/baseline_readiness_gate.yaml. Round-1 PROMOTION (after training,
+  before next round) is governed by THIS gate.
+
+scope_clarification:
+  applies_to_base_model: false
+  applies_to_round_1_candidate: true
+  applies_to_round_n_candidate_for_n_ge_1: true
+  baseline_failing_these_gates_blocks_round_1: false
+  candidate_failing_these_gates_blocks_promotion: true
+
+gates:
+  - metric: json_validity
+    min: 0.99
+    from: router
+
+  - metric: tool_accuracy
+    min: 0.80
+    from: router
+
+  - metric: per_tool_macro_f1
+    min: 0.70
+    from: router
+
+  - metric: clarification_precision
+    min: 0.70
+    from: router
+
+  - metric: clarification_recall
+    min: 0.65
+    from: router
+
+  - metric: ece
+    max: 0.15
+    from: calibration
+
+inheritance:
+  source_of_truth: configs/eval/offline_gate.yaml
+  thresholds_unchanged_from_source: true
+  rationale: |
+    Splitting the gate is a doctrine fix, not a threshold change. The numeric
+    thresholds in offline_gate.yaml remain authoritative for any candidate.
+    This file exists so future readers cannot mistake a BASE failing those
+    thresholds for a Round-1 release block.

@@ -1,0 +1,149 @@
+version: 1
+schema: kAir_models.training.rounds/v1
+plan_name: router_qwen35_08b_v1_rounds_18
+base_model: qwen35_08b_router          # see configs/models/qwen35_08b_router.yaml
+checkpoint_root: checkpoints/qwen35_08b_rounds
+
+# A "round" is the smallest unit of progress AND the smallest unit of resume.
+# A round = (load adapter from round N-1) -> (train fixed steps on its shard) -> (eval) -> (gate) -> (stop).
+# This is intentional: we do NOT carry optimizer/scheduler state across rounds on the MLX-LM main path.
+# Reason: engineering robustness > exact-step continuity. Each round is reproducible from an adapter snapshot.
+# If exact-resume is required (long uninterrupted run), switch to configs/training/lora_full.yaml (HF Trainer + resume_from_checkpoint).
+
+global_defaults:
+  trainer: mlx_lm
+  finetune_method: lora
+  lora_rank: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  max_seq_len: 768
+  micro_batch: 4
+  grad_accum: 8
+  optimizer: adamw_8bit
+  precision: 4-bit                     # QLoRA on the base; LoRA fp adapter
+  warmup_steps: 50
+  learning_rate: 1.5e-4
+  seed: 20260419
+
+# Eval gates apply to EVERY round unless the stage overrides them.
+# A round only promotes its adapter to round_N+1 if every gate passes.
+# Failed rounds: keep round_N-1 adapter, mark round_N soft_fail, feed misses into the next shard.
+default_eval_gates:
+  json_validity_min: 0.99
+  tool_accuracy_no_regression: true
+  hardcase_no_regression: true
+  replay_not_aligned_no_regression: true
+
+stages:
+  - stage: synthetic_easy
+    rounds: [1, 2, 3]
+    shard_glob: "data/processed/synthetic/easy/shard_*.jsonl"
+    steps_per_round: 600
+    overrides:
+      learning_rate: 2.0e-4
+    purpose: |
+      Wire up the pipeline end-to-end. Cleanly-phrased single-intent utterances
+      with full context. JSON validity must hit 0.99 before stage exits.
+
+  - stage: synthetic_mixed
+    rounds: [4, 5, 6]
+    shard_glob: "data/processed/synthetic/mixed/shard_*.jsonl"
+    steps_per_round: 800
+    overrides:
+      learning_rate: 1.5e-4
+    purpose: |
+      Multi-intent, code-switched (zh / en), and weakly-specified utterances.
+      Confidence calibration begins here.
+
+  - stage: hard_cases
+    rounds: [7, 8, 9]
+    shard_glob: "data/processed/hardcases/shard_*.jsonl"
+    steps_per_round: 600
+    overrides:
+      learning_rate: 1.0e-4
+    extra_eval_gates:
+      hardcase_accuracy_min: 0.70
+      clarification_precision_min: 0.75
+    purpose: |
+      Hand-curated edge cases: ambiguity, missing required args, near-tied tools.
+      The model must learn to ASK rather than guess.
+
+  - stage: tool_specific_balance
+    rounds: [10, 11, 12]
+    shard_glob: "data/processed/tool_specific/{tool}/shard_*.jsonl"
+    rotation: round_robin_over_tools   # round 10 = music, 11 = message, 12 = route+search+answer balanced
+    steps_per_round: 700
+    overrides:
+      learning_rate: 1.0e-4
+    extra_eval_gates:
+      per_tool_macro_f1_min: 0.75
+    purpose: |
+      Rebalance per-tool. Force parity across infrequent tools so the model
+      cannot collapse to the majority class.
+
+  - stage: replay_weak
+    rounds: [13, 14, 15]
+    shard_glob: "data/processed/replay/weak/shard_*.jsonl"
+    steps_per_round: 800
+    overrides:
+      learning_rate: 8.0e-5
+      label_smoothing: 0.05
+    extra_eval_gates:
+      not_aligned_rate_max_delta: 0.0  # may not get worse vs round 12
+    purpose: |
+      Real interaction data with weak labels (clicks/dwells/dismisses as soft signals).
+      Watch for distribution shift; this is where synthetic priors break first.
+
+  - stage: replay_curated_calibration
+    rounds: [16, 17, 18]
+    shard_glob: "data/processed/replay/curated/shard_*.jsonl"
+    steps_per_round: 600
+    overrides:
+      learning_rate: 5.0e-5
+    extra_eval_gates:
+      accepted_path_hit_at_1_min:  0.65
+      completed_path_hit_at_1_min: 0.55
+      ece_max: 0.06
+    purpose: |
+      Curated replay (reviewed accept / dismiss / completion).
+      Final pass focuses on confidence calibration and replay-gate alignment
+      with the production funnel. Round 18 gates are the V3 release bar.
+
+resume_protocol:
+  unit: round
+  per_round_artifacts:
+    - adapter.safetensors
+    - tokenizer_snapshot_ref.json
+    - training_args_snapshot.json
+    - eval_report.json
+    - data_shard_manifest.json
+    - random_seed.txt
+  intentionally_dropped_across_rounds:
+    - optimizer_state
+    - scheduler_state
+  rationale: |
+    On MLX-LM main path we deliberately drop optimizer/scheduler state between rounds.
+    This trades mathematical exact-resume for engineering robustness:
+    every round is a clean, reproducible step from a known-good adapter.
+    For an uninterrupted long run (rare), use the HF Trainer config (lora_full.yaml)
+    with resume_from_checkpoint.
+
+artifact_naming:
+  adapter:  "router_qwen35_08b_v1_round{NN}"
+  report:   "round{NN}_eval.json"
+  fused:    "router_qwen35_08b_v1_round{NN}_fused.safetensors"
+  gguf:     "router_qwen35_08b_v1_round{NN}_q4km.gguf"
+
+# Round 0 is a separate, smaller smoke test on FunctionGemma 270M.
+# It exists to validate the full pipeline (MLX-LM train -> adapter -> GGUF -> llama.cpp grammar-decoded JSON)
+# BEFORE we burn cycles on the Qwen3.5-0.8B main run. Its adapter is not promoted into round 1.
+smoke_test_round_zero:
+  base_model: functiongemma_270m_router
+  steps: 200
+  shard_glob: "data/processed/synthetic/easy/shard_00.jsonl"
+  must_pass_before_round_1:
+    - mlx_lm_lora_train_succeeds
+    - adapter_export_safetensors_ok
+    - gguf_q4_k_m_conversion_ok
+    - llama_cpp_grammar_decoded_json_validity_min: 0.99

@@ -1,0 +1,9 @@
+{
+  "total_samples": 100,
+  "violations_caught_and_fixed": {
+    "invalid_json": 3
+  },
+  "schema_extra_fields_count": 0,
+  "message.compose_send_frozen_keys_compliance": "100%",
+  "pass_schema_validation": true
+}

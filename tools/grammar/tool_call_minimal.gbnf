@@ -1,0 +1,24 @@
+# Minimal fallback grammar: tool MUST be answer.direct.
+# Used by the runtime when confidence is below fallback_to_answer_direct_below (0.30 in labels.yaml)
+# and we want to guarantee a syntactically-valid degraded response.
+
+root ::= ws "{" ws
+  "\"tool\""                  ws ":" ws "\"answer.direct\"" ws "," ws
+  "\"args\""                  ws ":" ws "{" ws "\"response_text\"" ws ":" ws string ws "}" ws "," ws
+  "\"needs_clarification\""   ws ":" ws bool                ws "," ws
+  "\"clarification_question\"" ws ":" ws nullable_string    ws "," ws
+  "\"confidence\""            ws ":" ws confidence          ws "," ws
+  "\"reason_code\""           ws ":" ws "\"low_confidence_clarify\""
+  ws "}" ws
+
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+confidence ::= "0" frac? | "1" zero_frac?
+frac      ::= "." digit digit*
+zero_frac ::= "." "0" "0"*
+digit     ::= [0-9]
+ws ::= ([ \t\n])*

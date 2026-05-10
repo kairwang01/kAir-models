@@ -1,0 +1,37 @@
+version: 1
+id: qwen35_08b_router
+display_name: "Qwen3.5-0.8B (router)"
+role: primary_router
+status: selected_for_round_1_onwards
+
+base_model_repo_id: "Qwen/Qwen3.5-0.8B"
+base_model_local_path: "base/qwen35_08b/hf_cache_link"
+checkpoint_root: "checkpoints/qwen35_08b_rounds"
+artifact_root: "artifacts/qwen35_08b"
+log_root: "logs"
+resume_policy: "round_checkpoint_only"
+revision: main
+license: apache-2.0
+
+tokenizer:
+  inherits: hf_repo
+
+context_window: 32768
+training_max_seq_len: 768
+
+selection_rationale: |
+  Selected as the Round 1 -> Round 18 base.
+  - 0.8B fits LoRA / QLoRA on the M4 Max 36GB with comfortable headroom for grad accumulation.
+  - Official tool-calling support gives us a sane starting prior for the JSON output contract.
+  - Exports cleanly to GGUF (llama.cpp), MLX (local validation), and safetensors (canonical).
+  - Big enough to handle zh / en code-switching and short multi-intent utterances; small enough
+    to ship to mobile after Q4_K_M quantization.
+
+deployment_targets:
+  ios:     [llama_cpp_xcframework_q4_k_m]
+  macos:   [llama_cpp_q4_k_m, mlx_validation]
+  windows: [llama_cpp_q4_k_m, onnx_runtime_genai_phase2]
+
+known_risks:
+  - "Long-context robustness limited; we cap training_max_seq_len at 768."
+  - "Cannot carry full agent loops; this base is for routing + arg extraction + clarify only."

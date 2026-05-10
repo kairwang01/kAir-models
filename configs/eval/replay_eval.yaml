@@ -1,0 +1,20 @@
+version: 1
+schema: kAir_models.eval.gate/v1
+applies_to: replay_stages_round_13_through_18
+description: |
+  Replay-stage gates. Activated only after replay slices exist in
+  data/processed/replay/. For Round 0 the replay block in the smoke report
+  is omitted; this file is here so the contract is visible from day one.
+
+gates:
+  - metric: accepted_path_hit_at_1
+    min: 0.65
+    from: replay
+
+  - metric: completed_path_hit_at_1
+    min: 0.55
+    from: replay
+
+  - metric: not_aligned_delta
+    max: 0.0          # may not get worse than the previous round
+    from: replay

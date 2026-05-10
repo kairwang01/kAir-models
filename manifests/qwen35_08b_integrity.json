@@ -1,0 +1,8 @@
+{
+  "config_json_exists": true,
+  "tokenizer_files_exist": true,
+  "model_load_success": true,
+  "inference_success": true,
+  "inference_output": "system\nYou are a helpful assistant.\nuser\nCalculate 1+1.\nassistant\n<think>\n\n</think>\n\n1 + 1 = ",
+  "error": null
+}

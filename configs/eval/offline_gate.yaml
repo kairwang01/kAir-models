@@ -1,0 +1,34 @@
+version: 1
+schema: kAir_models.eval.gate/v1
+applies_to: round0_smoke_and_offline_routine
+description: |
+  Gate config consumed by scripts/gate_round.py. Each gate names a metric, a min/max
+  threshold, and the report source it should be pulled from (router | replay | calibration).
+  For Round 0 (smoke), gates are intentionally lenient on accuracy because the dev set
+  is synthetic + deduped and we only need PASS/FAIL plumbing to work.
+  Round-N gates (N>=1) come from configs/training/rounds_18.yaml#default_eval_gates.
+
+gates:
+  - metric: json_validity
+    min: 0.99
+    from: router
+
+  - metric: tool_accuracy
+    min: 0.80
+    from: router
+
+  - metric: per_tool_macro_f1
+    min: 0.70
+    from: router
+
+  - metric: clarification_precision
+    min: 0.70
+    from: router
+
+  - metric: clarification_recall
+    min: 0.65
+    from: router
+
+  - metric: ece
+    max: 0.15
+    from: calibration

@@ -1,0 +1,17 @@
+version: 1
+schema: kAir_models.runtime_round0_source/v1
+name: phase1_closure_runtime_round0
+description: >
+  Frozen ingestion contract for projecting persisted kAir ReplayExportedSession
+  files into round-0 router rows. The baseline artifact, replay corpus, and
+  raw runtime export directory must all agree on policyVersion and
+  replayExportSchemaVersion before the build proceeds.
+
+baseline_artifact_version: phase1-closure-baseline-v1
+policy_version: kernel-phase1-v1.0
+replay_export_schema_version: replay-export-v1
+
+baseline_artifact: /Users/kair/Projects/kAir/kAir/../Contracts/runtime-replay-artifacts/matching_kernel_baseline.json
+replay_snapshot_corpus: /Users/kair/Projects/kAir/kAir/../Contracts/runtime-replay-artifacts/runtime_replay_corpus.json
+runtime_export_dirs:
+  - /Users/kair/Projects/kAir/Contracts/runtime-replay-artifacts/ReplaySessions

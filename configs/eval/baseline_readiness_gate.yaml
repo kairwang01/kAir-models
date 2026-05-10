@@ -1,0 +1,146 @@
+version: 1
+schema: kAir_models.eval.baseline_readiness_gate/v1
+applies_to: pre_round_1_baseline_anchor_check
+purpose: |
+  This gate answers exactly ONE question: is the BASE Qwen3.5-0.8B baseline
+  reliable enough to serve as the comparison anchor against which Round-1 LoRA
+  candidates will be judged?
+
+  It is intentionally NOT the same gate as candidate_promotion_gate.yaml.
+  - Baseline readiness checks ANCHOR INTEGRITY (frozen, deterministic,
+    re-computable, not repair-heavy, not silently mocked).
+  - Candidate promotion checks ABSOLUTE QUALITY (does the new policy clear the
+    publishable thresholds?).
+  Mixing the two is a category error: a base model is NOT supposed to clear
+  publishable thresholds — that delta is the lift target. Failing those
+  thresholds is the REASON we are training, not a reason to block training.
+
+  Verdict semantics:
+    PASS  => baseline is a usable Round-1 anchor; training is unblocked.
+    FAIL  => baseline cannot be trusted as an anchor (frozen contract drifted,
+             dumps incomplete, repair-heavy, mocked, or silently corrected).
+
+  Round 1 release condition is governed solely by THIS gate, not by
+  configs/eval/offline_gate.yaml or configs/eval/candidate_promotion_gate.yaml.
+
+readiness_conditions:
+  - id: schema_lock_manifest_exists
+    description: |
+      The freeze manifest must exist on disk and contain SHA-256 hashes of all
+      8 frozen components (prompt, adapter, decoder, smoke_runner,
+      baseline_predict, contracts, tools_yaml, labels_yaml).
+    artifact: artifacts/reports/base/base_schema_lock_manifest.json
+    require:
+      file_exists: true
+      json_field_present: freeze_id
+      json_field_present: frozen_components
+      min_frozen_component_count: 8
+
+  - id: smoke_schema_lock_100
+    description: |
+      The 100-sample stratified smoke (5 tools x 20, clarify-balanced, seed=42)
+      must achieve 100/100 schema_locked AND zero schema-extra-field violations
+      under the frozen pipeline.
+    artifact: artifacts/reports/base/base_smoke_predictions.jsonl
+    require:
+      schema_locked_pass_rate: 1.00
+      schema_extra_fields_count: 0
+      sample_count: 100
+
+  - id: prediction_dumps_complete
+    description: |
+      All three baseline prediction dumps (dev 400 + test 400 + runtime_replay
+      221 = 1021) must be present, and every record must carry the P1-required
+      surface fields so the audit and metrics can be recomputed offline.
+    artifacts:
+      - artifacts/reports/base/base_dev_predictions.jsonl
+      - artifacts/reports/base/base_test_predictions.jsonl
+      - artifacts/reports/base/base_runtime_replay_predictions.jsonl
+    require:
+      dev_record_count: 400
+      test_record_count: 400
+      runtime_replay_record_count: 221
+      required_per_record_fields:
+        - sample_id
+        - raw_text
+        - parsed_output
+        - gold_tool
+        - pred_tool
+        - gold_args
+        - pred_args
+        - gold_needs_clarification
+        - pred_needs_clarification
+        - confidence
+        - repair_flags
+        - schema_valid
+
+  - id: metrics_raw_recomputable
+    description: |
+      base_metrics_raw.json must exist and be derivable end-to-end from the
+      three prediction dumps with no hand edits. Real forward passes only —
+      mock=false in base_gate_report.json.
+    artifacts:
+      - artifacts/reports/base/base_metrics_raw.json
+      - artifacts/reports/base/base_gate_report.json
+    require:
+      mock: false
+      json_field_present: combined.schema_locked_pct
+      json_field_present: per_source
+
+  - id: integrity_audit_not_repair_heavy
+    description: |
+      The independent integrity audit must conclude that the baseline is NOT
+      repair-heavy and NOT unreliable. Concretely: native_clean >= 90 %, hard
+      failures clustered into a small set of typed pre-train error classes,
+      every adapter repair traceable via a typed flag in repair_flags.
+    artifact: artifacts/reports/base/base_integrity_audit.md
+    require:
+      native_clean_pct_min: 0.90
+      conclusion_must_say:
+        - "NOT repair-heavy"
+        - "NOT unreliable"
+      every_repair_flag_typed: true
+
+  - id: message_compose_send_frozen_keys_100
+    description: |
+      Every prediction whose tool is message.compose_send must carry exactly
+      the frozen arg keys {recipient, message_body, send_now} — no extras, no
+      missing. This is the schema-lock fingerprint that proves the contract
+      surface survived a wide-distribution decode.
+    artifact: artifacts/reports/base/base_integrity_audit.md
+    require:
+      message_compose_send_frozen_keys_pct: 1.00
+
+  - id: runtime_replay_dump_complete
+    description: |
+      runtime_replay must be fully decoded under the SAME frozen pipeline as
+      dev/test (no separate sampling, no mock fallback). 221 records,
+      schema_valid present on every row, repair_flags preserved as-emitted.
+    artifact: artifacts/reports/base/base_runtime_replay_predictions.jsonl
+    require:
+      record_count: 221
+      schema_valid_field_present_on_all_rows: true
+      repair_flags_preserved_unstripped: true
+
+verdict_logic:
+  pass_when: all readiness_conditions satisfied
+  fail_when: any single readiness_condition unsatisfied
+  effect_of_pass:
+    round_1_blocked: false
+    rationale: |
+      Baseline is a usable, frozen, re-computable anchor. Round-1 LoRA training
+      is unblocked. The job of Round 1 is to MOVE the metrics that
+      configs/eval/candidate_promotion_gate.yaml measures; whether the BASE
+      cleared those metrics is irrelevant to that decision.
+  effect_of_fail:
+    round_1_blocked: true
+    rationale: |
+      The anchor is unreliable — any Round-1 delta would be unattributable.
+      Re-freeze and re-decode before training.
+
+non_goals:
+  - This gate does NOT measure tool accuracy quality.
+  - This gate does NOT measure clarification precision/recall.
+  - This gate does NOT measure calibration ECE.
+  - This gate does NOT decide whether a fine-tuned candidate may be promoted.
+  - For all of the above, see configs/eval/candidate_promotion_gate.yaml.

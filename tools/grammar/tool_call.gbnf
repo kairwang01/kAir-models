@@ -1,0 +1,98 @@
+# kAir router output grammar (main union) for llama.cpp constrained decoding
+# Strictly matches:
+#   data/schemas/router_sample.schema.json#/properties/label
+#   configs/global/tools.yaml
+#   configs/global/labels.yaml
+# Any change to tools.yaml / labels.yaml / router_sample.schema.json
+# requires regenerating this file (and the per_tool/*.gbnf siblings).
+
+root ::= ws call ws
+
+# Each branch wires "tool" -> matching args -> shared meta tail.
+call ::=
+      "{" ws "\"tool\"" ws ":" ws "\"music.search_play\""    ws "," ws "\"args\"" ws ":" ws music_args   ws "," ws meta_tail "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"message.compose_send\"" ws "," ws "\"args\"" ws ":" ws message_args ws "," ws meta_tail "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"route.plan_navigate\""  ws "," ws "\"args\"" ws ":" ws route_args   ws "," ws meta_tail "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"search.web\""           ws "," ws "\"args\"" ws ":" ws search_args  ws "," ws meta_tail "}"
+    | "{" ws "\"tool\"" ws ":" ws "\"answer.direct\""        ws "," ws "\"args\"" ws ":" ws answer_args  ws "," ws meta_tail "}"
+
+# Tail is identical across all tools; mirrors label sub-schema (minus tool/args which were emitted before the tail).
+meta_tail ::=
+      "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+      "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+      "\"confidence\""             ws ":" ws confidence       ws "," ws
+      "\"reason_code\""            ws ":" ws string
+
+# ---- music.search_play args ----
+music_args ::= "{" ws
+      "\"query\""    ws ":" ws nullable_string ws "," ws
+      "\"mood\""     ws ":" ws music_mood      ws "," ws
+      "\"genre\""    ws ":" ws nullable_string ws "," ws
+      "\"artist\""   ws ":" ws nullable_string ws "," ws
+      "\"activity\"" ws ":" ws music_activity  ws "," ws
+      "\"play_now\"" ws ":" ws bool            ws
+    "}"
+
+music_mood ::= "null"
+    | "\"relaxing\"" | "\"focus\"" | "\"energetic\"" | "\"sad\""
+    | "\"romantic\"" | "\"party\"" | "\"sleep\""    | "\"study\""
+
+music_activity ::= "null"
+    | "\"commute\"" | "\"workout\"" | "\"work\"" | "\"sleep\""
+    | "\"drive\""   | "\"cooking\"" | "\"study\""
+
+# ---- message.compose_send args ----
+message_args ::= "{" ws
+      "\"recipient\""    ws ":" ws nullable_string ws "," ws
+      "\"message_body\"" ws ":" ws string          ws "," ws
+      "\"send_now\""     ws ":" ws bool            ws
+    "}"
+
+# ---- route.plan_navigate args ----
+route_args ::= "{" ws
+      "\"destination\""  ws ":" ws nullable_string ws "," ws
+      "\"mode\""         ws ":" ws route_mode      ws "," ws
+      "\"depart_time\""  ws ":" ws nullable_string ws "," ws
+      "\"avoid\""        ws ":" ws avoid_value     ws "," ws
+      "\"navigate_now\"" ws ":" ws bool            ws
+    "}"
+
+route_mode  ::= "null" | "\"drive\"" | "\"transit\"" | "\"walk\"" | "\"bike\""
+avoid_value ::= "null" | "[" ws (avoid_item (ws "," ws avoid_item)*)? ws "]"
+avoid_item  ::= "\"tolls\"" | "\"highways\"" | "\"ferries\""
+
+# ---- search.web args ----
+search_args ::= "{" ws
+      "\"query\""   ws ":" ws string          ws "," ws
+      "\"recency\"" ws ":" ws search_recency  ws "," ws
+      "\"count\""   ws ":" ws search_count    ws
+    "}"
+
+search_recency ::= "null"
+    | "\"past_hour\"" | "\"past_day\"" | "\"past_week\""
+    | "\"past_month\"" | "\"past_year\"" | "\"all_time\""
+
+# count: integer 1..20 (or null). We allow 1, 2..9, 10..19, 20.
+search_count ::= "null" | digit_1_9 | "1" digit | "20"
+digit_1_9 ::= [1-9]
+digit     ::= [0-9]
+
+# ---- answer.direct args ----
+answer_args ::= "{" ws "\"response_text\"" ws ":" ws string ws "}"
+
+# ---- shared scalars ----
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+
+# JSON-compliant string (RFC 8259 subset llama.cpp ships in its json.gbnf example).
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+
+# confidence in [0.0, 1.0], emitted as JSON number with no exponent.
+confidence ::= "0" frac? | "1" zero_frac?
+frac       ::= "." digit digit*
+zero_frac  ::= "." "0" "0"*
+
+ws ::= ([ \t\n])*

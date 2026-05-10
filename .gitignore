@@ -1,0 +1,45 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+*.egg-info/
+
+# Training checkpoints — large and regenerable, never commit
+checkpoints/
+
+# Training artifacts — exclude everything except lightweight reports / manifests
+artifacts/**
+!artifacts/.gitkeep
+!artifacts/reports/
+!artifacts/reports/**/*.json
+!artifacts/reports/**/*.md
+!artifacts/manifests/
+!artifacts/manifests/**/*.json
+!artifacts/manifests/**/*.yaml
+# Even under reports/, drop any HTML / PDF dumps
+artifacts/reports/**/*.html
+artifacts/reports/**/*.pdf
+
+# Local data — never commit raw or replay exports
+data/raw/**
+data/interim/**
+data/processed/**
+!data/**/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+
+# Hugging Face / MLX caches
+.cache/
+hf_cache/
+mlx_cache/
+
+# Local Claude Code session metadata
+.claude/

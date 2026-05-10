@@ -1,0 +1,57 @@
+{
+  "n_paired": 22,
+  "json_validity": 0.0,
+  "tool_accuracy": 0.0,
+  "argument_exact_match": 0.0,
+  "per_tool_f1": {
+    "music.search_play": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "message.compose_send": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "route.plan_navigate": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "search.web": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "answer.direct": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "per_tool_macro_f1": 0.0,
+  "observed_tools": [
+    "music.search_play",
+    "message.compose_send",
+    "route.plan_navigate",
+    "search.web",
+    "answer.direct"
+  ],
+  "observed_tool_count": 5,
+  "observed_tool_macro_f1": 0.0,
+  "clarification_precision": 0.0,
+  "clarification_recall": 0.0,
+  "clarification_f1": 0.0,
+  "clarification_confusion": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 15,
+    "tn": 7
+  },
+  "latency_ms": {
+    "p50": 100,
+    "p95": 100,
+    "max": 100
+  }
+}

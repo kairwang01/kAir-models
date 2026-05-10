@@ -1,0 +1,51 @@
+version: 1
+schema: kAir_models.training.runtime_sample_weights/v1
+freeze_id: round-01-runtime-weights-v1
+frozen_at_utc: "2026-04-19"
+applies_to: round_01_only
+overrides_long_term_plan: false
+
+purpose: |
+  Per-row sample weight for runtime_enriched_v1 rows during Round-1 LoRA
+  training. Synthetic rows are NOT scored by this file — the trainer assigns
+  them weight 1.0 directly.
+
+  Code mirror: src/kair_models/training/runtime_weights.py. Any change here
+  must update the constants in that module too.
+
+terminal_outcome_weight:
+  completion: 3.0
+  accept:     3.0
+  dismiss:    1.5
+  abandon:    0.5
+  default:    1.0          # any other / null mapped_terminal_outcome
+
+multipliers:
+  feedback:                                      1.5
+  feedback_when_field: runtime_bridge.mapped_feedback_signal
+  feedback_applies_when: "value != 'none' AND value is not null"
+
+  execution_return:                              1.5
+  execution_return_when_field: runtime_bridge.mapped_return_foldback
+  execution_return_alt_field:  runtime_bridge.execution_return_count
+  execution_return_applies_when: "mapped_return_foldback != 'no_return' OR execution_return_count > 0"
+
+cap: 4.0
+
+formula_pseudocode: |
+  base       = terminal_outcome_weight[mapped_terminal_outcome] or 1.0
+  w          = base
+  if mapped_feedback_signal != 'none':            w *= 1.5
+  if foldback != 'no_return' or er_count > 0:     w *= 1.5
+  final      = min(w, cap)
+
+source_field_paths:
+  outcome:           "row.runtime_bridge.mapped_terminal_outcome"
+  feedback:          "row.runtime_bridge.mapped_feedback_signal"
+  return_foldback:   "row.runtime_bridge.mapped_return_foldback"
+  return_count:      "row.runtime_bridge.execution_return_count"
+
+non_actions:
+  - "Does NOT mutate row labels."
+  - "Does NOT change tool / args / clarification fields."
+  - "Does NOT apply to synthetic rows (no runtime_bridge field)."

@@ -1,0 +1,36 @@
+# Per-tool grammar: route.plan_navigate
+
+root ::= ws "{" ws
+  "\"tool\"" ws ":" ws "\"route.plan_navigate\"" ws "," ws
+  "\"args\"" ws ":" ws args ws "," ws
+  "\"needs_clarification\""    ws ":" ws bool             ws "," ws
+  "\"clarification_question\"" ws ":" ws nullable_string  ws "," ws
+  "\"confidence\""             ws ":" ws confidence       ws "," ws
+  "\"reason_code\""            ws ":" ws reason
+  ws "}" ws
+
+args ::= "{" ws
+  "\"destination\""  ws ":" ws nullable_string ws "," ws
+  "\"mode\""         ws ":" ws mode            ws "," ws
+  "\"depart_time\""  ws ":" ws nullable_string ws "," ws
+  "\"avoid\""        ws ":" ws avoid_value     ws "," ws
+  "\"navigate_now\"" ws ":" ws bool            ws
+"}"
+
+mode        ::= "null" | "\"drive\"" | "\"transit\"" | "\"walk\"" | "\"bike\""
+avoid_value ::= "null" | "[" ws (avoid_item (ws "," ws avoid_item)*)? ws "]"
+avoid_item  ::= "\"tolls\"" | "\"highways\"" | "\"ferries\""
+
+reason ::= "\"direct_navigate\"" | "\"missing_destination\"" | "\"mode_change\"" | "\"schedule_navigate\"" | "\"alternative_route\"" | "\"low_confidence_clarify\"" | "\"tied_top_two\"" | "\"context_insufficient\""
+
+bool ::= "true" | "false"
+nullable_string ::= "null" | string
+string ::= "\"" char* "\""
+char ::= [^"\\\x00-\x1F] | "\\" escape
+escape ::= ["\\/bfnrt] | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+confidence ::= "0" frac? | "1" zero_frac?
+frac      ::= "." digit digit*
+zero_frac ::= "." "0" "0"*
+digit     ::= [0-9]
+ws ::= ([ \t\n])*
